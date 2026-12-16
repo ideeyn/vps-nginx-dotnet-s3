@@ -1,0 +1,19 @@
+# Sanitized multi-stage Dockerfile for .NET API running behind NGINX + Docker Compose
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+COPY App.Api.csproj .
+RUN dotnet restore App.Api.csproj
+
+COPY . .
+RUN dotnet publish App.Api.csproj -c Release -o /out /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=build /out .
+
+ARG PORT_CONTAINER=8080
+EXPOSE ${PORT_CONTAINER}
+USER app
+ENTRYPOINT ["dotnet", "App.Api.dll"]

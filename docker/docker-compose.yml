@@ -1,0 +1,22 @@
+# Sanitized Docker Compose on the locked-down Prod node.
+# Required variables use `${VAR:?...}` so missing `.env` values fail loud before starting.
+
+services:
+  app_api:
+    build:
+      context: .
+      dockerfile: dockerfile
+      args:
+        PORT_CONTAINER: ${PORT_CONTAINER:?required}
+    image: ${APP_IMAGE:?required}
+    container_name: ${APP_NAME:?required}
+    restart: unless-stopped
+    # Bound strictly to the Private VLAN interface (never 0.0.0.0 public, avoiding Docker's UFW bypass).
+    # Proxy NGINX terminates TLS and forwards here over the Private VLAN + IP allowlist.
+    ports:
+      - "${VLAN_IP:?required}:${PORT_HOST:?required}:${PORT_CONTAINER:?required}"
+    env_file:
+      - .env.secrets # chmod 600: DB connection string, signing keys (gitignored, server-only)
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${APP_ENV}
+      ASPNETCORE_URLS: "http://+:${PORT_CONTAINER}"

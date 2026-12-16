@@ -1,0 +1,20 @@
+# Standalone S3-compatible object storage compose (lives in its own our-containers/s3-storage/ folder).
+# Kept separate from app_api so API rebuilds/deploys never restart or touch object storage.
+
+services:
+  s3_storage:
+    image: <s3-compatible-storage-image>:latest
+    container_name: app-s3
+    restart: unless-stopped
+    ports:
+      - "${VLAN_IP}:9000:9000"   # S3 API (Private VLAN only, reached by Proxy NGINX + internal apps)
+      - "127.0.0.1:9001:9001"    # Admin console (loopback + SSH port-forward only, never VLAN/public)
+    env_file:
+      - .env.s3 # chmod 600: S3_ROOT_USER, S3_ROOT_PASSWORD
+    volumes:
+      - ./volumes/data:/data # gitignored inside our-containers/s3-storage/ for single-folder portability
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/health/live"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
