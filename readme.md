@@ -10,13 +10,13 @@ How to setup 3 "fresh / brand new" VPS to host everything for the company, mysel
 
 ### are the servers really fresh with nothing inside, and you did this from scratch?
 
-Actually, no. These servers are leftover from two overlapping third-party vendor with messes and tons of security holes, with zero topology maps a.k.a no proper documentation. How poor the documentation is? it is to the point that I don't know the `proxy server` was exists, nor the `dev server`. Yes, none in our team know how many servers actually we have in total, initially. Our team was Windows-server GUI based, no one know Linux and so on, and we do have so many third-party different vendor jobs mounted on our core ERP system.
+Actually, no. These servers are leftover from two overlapping third-party vendor with messes and tons of security holes, with zero topology maps a.k.a no proper documentation. Because handover docs were incomplete, we didn't know the `proxy server` existed, nor the `dev server`, or how many servers we had in total yet. Our team was Windows-server GUI based, no one know Linux and so on, and we do have so many third-party different vendor jobs mounted on our core ERP system.
 
-So the starting point is, We know only the `prod server` due to an outdated PDF documentation and the fact that admin consoles are open in public internet (yes it is, I was amazed too). I realize, it has no `NGINX`, so it should live somewhere else, but not in this server. Then I trace our DNS record, and realize it doesn't point to `prod server`, but another strange IP. So, I try to `ssh` into it using same password (yeah another security holes) as for the prod server, and luckily I can go in (surprise, why did you share the same credential for all 3 VPS... amazing). And yes I got the `NGINX` there, and yes now I got the full path to the `prod server`.
+So the starting point is, We know only the `prod server` due to an outdated PDF documentation and the fact that admin consoles are open in public internet (for no reason). I realize, it has no `NGINX`, so it should live somewhere else, but not in this server. Then I trace our DNS record, and realize it doesn't point to `prod server`, but another strange IP. So, I try to `ssh` into it using same password (shared credentials across all 3 VPS) as for the prod server, and it worked. And yes I got the `NGINX` there, and yes now I got the full path to the `prod server`.
 
 I noticed that the `NGINX` declared 3 flows:
 - from our domain to the `prod server`. I know this.
-- from our domain to a strange IP, which, after I try to `ssh` into it, using the same credential, turned out to be the `dev server` the similar size as `prod server` (I don't know why you need this size just for dev) and already idle for months while still count in our bill every month.
+- from our domain to a strange IP, which, after I try to `ssh` into it, using the same credential, turned out to be the `dev server` the similar size as `prod server` (oversized for dev) and already idle for months while still count in our bill every month.
 - from unknown domain to another strange IP. I can't `ssh` into the IP either. why it lists an unknown domain at the first place is even more concerning.
 
 ### Why don't you contact the previous vendor instead?
@@ -33,11 +33,11 @@ When you just bought a new VPS, you will do the same. except, new VPS won't ask 
 
 ### What breaks in security?
 
-The proxy server has unknown domain/vhost configured in `NGINX`, proxying to an unknown IP. Later after checking the monthly bill, turned out we never have more than 3 VPS, so this is something should never be in our `NGINX`. We don't know if one of the two overlapping vendors add that by accident or intentionally for their side projects.
+The proxy server has unknown domain/vhost configured in `NGINX`, proxying to an unknown IP. Later after checking the monthly bill, turned out we never have more than 3 VPS, so this is something should never be in our `NGINX`. It had no documented owner on our side, so it had to be removed.
 
-All 3 VPS servers share the same credential, also, they still use pure password instead of SSH key for `ROOT` access. After checking the logs, we do have millions of bruteforce log into port 22 for the `ROOT` access in past months --Seems they're bots, the time interval are really tight in each block of log.
+All 3 VPS servers share the same credential, also, they still use pure password instead of SSH key for `ROOT` access. After checking the logs, we have over a million bruteforce log into port 22 for the `ROOT` access in past months --Seems they're bots, the time interval are really tight in each block of log.
 
-Ports are open to public, even the admin consoles are also open to public through HTTP. All you need is a python script and happy data-breach day! The funnier part is, some of `NGINX` mapping was done from the `proxy server` to the `prod server` through public IP over plain HTTP instead of internal network, so anyone could just bypass the `NGINX` and just hit `http://<prod-ip>:<port>` directly (and yes, defeated the whole `NGINX` purpose)
+Ports are open to public, even the admin consoles are also open to public through HTTP. On top of that, some of `NGINX` mapping was done from the `proxy server` to the `prod server` through public IP over plain HTTP instead of internal network, so anyone could just bypass the `NGINX` and just hit `http://<prod-ip>:<port>` directly (ignoring `NGINX` completely)
 
 ### What needs (re-)setups?
 
@@ -55,7 +55,7 @@ Since I am the only one who get delegated here, and the team admit this is hard 
 
 ### Cost Constraints
 
-After we know things and reported them, and discussed about what's in bill, management said that the `dev server` need to be shutdown, due to cost-reallocation plan they have. So I need to cleanup the entire `dev server` that was a bit interlinked with the `prod server` (API/code references still pointing to it, need to make sure they are either unused / delete-able or to accept some restructures). I need to make sure things are not refferenced anymore in the `LIVE` traffic flow, and do shutdown test for a period of time before finally terminate the entire server from our bill. I should now then think how to do future tests without previous `dev server` in budget (I can see, the previous `dev server` budget is too unnecessary. Why you need similar-to-prod server spec just for dev?).
+After we know things and reported them, and discussed about what's in bill, management said that the `dev server` need to be shutdown, due to cost-reallocation plan they have. So I need to cleanup the entire `dev server` that was a bit interlinked with the `prod server` (API/code references still pointing to it, need to make sure they are either unused / delete-able or to accept some restructures). I need to make sure things are not refferenced anymore in the `LIVE` traffic flow, and do shutdown test for a period of time before finally terminate the entire server from our bill. I should now then think how to do future tests without previous `dev server` in budget (similar-to-prod spec was more than we needed for dev).
 
 ---
 
